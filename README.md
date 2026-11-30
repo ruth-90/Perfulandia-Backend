@@ -1,5 +1,40 @@
 # Perfulandia Backend
 
+## Descargar y evaluar el proyecto
+
+La entrega local incluye Spring Boot, Eureka, React, Swagger y cinco cuentas de demostración. Se necesita Docker Desktop con contenedores Linux y Compose 2.17 o superior, conexión a internet durante la primera compilación y los puertos 5173, 8080–8084 y 8761 disponibles. Los datos de evaluación se guardan en volúmenes del proyecto `perfulandia-evaluacion`.
+
+1. Extrae el ZIP del backend. Si descargaste también el ZIP del frontend, extrae ambos en la misma carpeta para obtener las carpetas hermanas `Perfulandia-Backend` y `Perfulandia-React`. Con solo el backend, `evaluar.ps1` descarga automáticamente desde GitHub la revisión pública de React usada para esta entrega (carpeta `.frontend`, no requiere Git).
+2. Abre PowerShell en la carpeta que contiene `evaluar.ps1`, inicia Docker Desktop y ejecuta `powershell -ExecutionPolicy Bypass -File .\evaluar.ps1`. El script genera una clave JWT local, compila los servicios y espera al registro en Eureka.
+3. Abre [la tienda](http://localhost:5173/login). Usa estas credenciales **locales**. Las cuentas y claves creadas en AWS pertenecen a otra base de datos.
+
+| Rol | Correo | Clave de laboratorio |
+| --- | --- | --- |
+| Administrador | adminprueba@perfulandia.cl | AdminDemo26 |
+| Vendedor | vendedorprueba@perfulandia.cl | VentaDemo26 |
+| Cliente, Camila Rojas | camila.rojas.demo@duoc.cl | ClienteDemo26 |
+| Cliente, Diego Soto | diego.soto.demo@duoc.cl | ClienteDemo26 |
+| Cliente, Valentina Vega | valentina.vega.demo@duoc.cl | ClienteDemo26 |
+
+4. Opcional: `.\evaluar.ps1 pruebas-react` ejecuta la suite de Vitest del frontend. Si PowerShell bloquea los scripts, usa el prefijo `powershell -ExecutionPolicy Bypass -File`.
+5. Para terminar, `.\evaluar.ps1 detener` conserva los datos. Repite el comando de inicio para continuar. Para borrar todo y partir de cero: `docker compose -p perfulandia-evaluacion down -v`.
+
+En macOS o Linux, desde Bash en la raíz del backend:
+
+```sh
+test -s .env.evaluacion || (umask 077 && printf 'PERFULANDIA_JWT_SECRET=%s\n' "$(openssl rand -hex 48)" > .env.evaluacion)
+REV=cd1b12b722f4042cd7887c85db93d7e907d4182c
+if test -f ../Perfulandia-React/package-lock.json; then export FRONTEND_CONTEXT=../Perfulandia-React
+else test -f .frontend/Perfulandia-React-$REV/package-lock.json || (mkdir -p .frontend && curl -fsSL https://github.com/ruth-90/Perfulandia-React/archive/$REV.zip -o .frontend/react.zip && unzip -q .frontend/react.zip -d .frontend && rm .frontend/react.zip)
+  export FRONTEND_CONTEXT=.frontend/Perfulandia-React-$REV; fi
+evaluar() { docker compose --env-file .env.evaluacion -p perfulandia-evaluacion -f compose.yaml -f compose.evaluacion.yaml "$@"; }
+evaluar up -d --build
+evaluar ps
+evaluar exec -T frontend npm run test:run -- --maxWorkers=1 --testTimeout=20000
+```
+
+Espera al registro de los servicios (1–2 minutos) antes de iniciar sesión. [Panel de Eureka](http://localhost:8761). Desde el navegador, Swagger está disponible en los puertos [8081 para Productos](http://localhost:8081/swagger-ui/index.html), [8082 para Usuarios](http://localhost:8082/swagger-ui/index.html), [8083 para Pedidos](http://localhost:8083/swagger-ui/index.html) y [8084 para Contacto](http://localhost:8084/swagger-ui/index.html).
+
 El ejemplo del profesor separa usuarios y productos y usa Axios con JWT para las rutas privadas. Perfulandia conserva esa separación y usa un Gateway como entrada común, con Eureka para descubrir los servicios.
 
 ## Desarrollo local
@@ -46,6 +81,8 @@ El vendedor consulta precio y stock de los productos y ve las líneas, cantidade
 | Contacto | `POST /contactos` | `nombre`, `correo`, `comentario` |
 | Registro | `POST /usuarios/registro` | `rut`, `nombre`, `correo`, `password`. Campos opcionales `apellidos`, `fechaNacimiento`, `telefono`, `direccion`, `region`, `comuna` |
 | Login | `POST /auth/login` | Envía `correo` y `password`. Recibe `token`, `id`, `nombre`, `correo` y `rol` |
+| Renovación de sesión | `POST /auth/renovar` | JWT vigente en `Authorization`. Devuelve un token nuevo con una hora de vigencia, usando el rol y estado actuales de la cuenta. Token ausente, alterado o vencido: 401 |
+| Usuario actual | `GET /auth/yo` | JWT vigente. Devuelve `correo` y `rol` |
 | Mantenedor de usuarios | `GET /admin/usuarios`, `POST /admin/usuarios`, `GET /admin/usuarios/{id}`, `PUT /admin/usuarios/{id}`, `DELETE /admin/usuarios/{id}` | JWT de `ADMINISTRADOR`. La edición y eliminación se aplican a clientes |
 | Compra | `POST /pedidos` | JWT de `CLIENTE` o `ADMINISTRADOR`. Envía `items`, `entrega` y `metodoPago` |
 | Historial | `GET /pedidos/mis-pedidos`, `GET /pedidos/{id}`, `GET /pedidos` | El cliente consulta sus pedidos. Administrador y vendedor pueden consultar el listado general y sus detalles |
@@ -55,12 +92,9 @@ Envía `Authorization: Bearer <token>` para los recursos privados. La fecha de n
 
 Para crear un pedido, mapea cada elemento del carrito a `{ productoId, cantidad }`. En `entrega` envía `nombre`, `telefono`, `region`, `comuna`, `direccion` y el `correo` opcional. El servidor calcula el subtotal con precios expresados en pesos chilenos enteros y cobra $3.990 de despacho para subtotales bajo $40.990. La respuesta devuelve el identificador, el estado, la fecha, los artículos, la entrega y los importes. El pedido queda `PENDIENTE`. Al confirmarlo, Productos descuenta todas las líneas en una transacción. Si falta inventario, la confirmación devuelve HTTP 409. Si se pierde la respuesta, repetir la confirmación con el mismo ID permite recuperar el resultado sin descontar stock dos veces. La confirmación registra el movimiento de inventario. El procesamiento de pagos queda fuera de este flujo.
 
-## Postman
-
-Importa la [colección](postman/Perfulandia.postman_collection.json) y el [entorno local](postman/Perfulandia.local.postman_environment.json). Selecciona el entorno y completa `password_admin`, `correo_cliente` y `password_cliente`. Usa la cuenta administrativa de demostración descrita arriba y un cliente existente o creado mediante `POST /api/v1/usuarios/registro`. Las solicitudes de login guardan los tokens y las creaciones guardan los IDs en el entorno activo.
-
-Ejecuta las carpetas en orden. La colección comprueba autenticación, permisos, CRUD de un producto temporal, validación de stock y confirmación repetida. El último grupo borra el producto temporal y el pedido de prueba permanece en H2. Para usar el Gateway, cambia las tres variables `base_url_*` a `http://localhost:8080`.
 
 ## Estado de Perfulandia React
 
-En la carpeta hermana `Perfulandia-React`, el catálogo, el registro, el login y la creación de pedidos usan el Gateway. La URL predeterminada es `http://localhost:8080/api/v1` y puede configurarse mediante `VITE_API_URL`. El frontend muestra el identificador, el total y el estado que devuelve Pedidos. Contacto conserva su conexión directa y el mantenedor de usuarios sigue usando datos locales.
+En la carpeta hermana `Perfulandia-React`, el catálogo, el registro, el login, los pedidos y Contacto usan el Gateway. En desarrollo, React apunta a `http://localhost:8080/api/v1`. La compilación de producción usa `/api/v1` del mismo sitio. Si el Gateway está en otro origen, define `VITE_API_URL` antes de compilar.
+
+El cliente entra al catálogo y consulta sus compras en Mis pedidos. El vendedor entra al listado de pedidos y puede consultar el catálogo. El administrador entra al panel y puede confirmar inventario desde Pedidos. Cada ruta consulta la API con el JWT de la sesión. El mantenedor de usuarios de React sigue usando datos locales.

@@ -5,6 +5,8 @@ import cl.duoc.perfulandia.usuario.dto.LoginRequest;
 import cl.duoc.perfulandia.usuario.dto.LoginResponse;
 import cl.duoc.perfulandia.usuario.service.AuthService;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
@@ -22,6 +24,9 @@ import java.util.Map;
  *
  * POST /api/v1/auth/login
  * Permite iniciar sesion y obtener un token JWT.
+ *
+ * POST /api/v1/auth/renovar
+ * Entrega un token nuevo a partir de uno vigente.
  *
  * GET /api/v1/auth/yo
  * Permite comprobar que el token JWT funciona.
@@ -49,7 +54,19 @@ public class AuthController {
         return ResponseEntity.ok(respuesta);
     }
 
+    // RENOVAR EL TOKEN JWT (requiere un token vigente)
+    @SecurityRequirement(name = "bearerAuth")
+    @PostMapping("/renovar")
+    public ResponseEntity<LoginResponse> renovarToken(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                authService.renovarToken(authentication.getName())
+        );
+    }
+
     // CONSULTAR EL USUARIO AUTENTICADO
+    @SecurityRequirement(name = "bearerAuth")
     @GetMapping("/yo")
     public ResponseEntity<Map<String, String>> obtenerUsuarioActual(
             Authentication authentication

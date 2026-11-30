@@ -91,4 +91,44 @@ public class AuthService {
                 "Inicio de sesión correcto."
         );
     }
+
+    /*
+     * RENOVAR TOKEN JWT
+     *
+     * Solo se llega aqui con un token vigente y firmado (lo valida JwtFilter).
+     * Se vuelve a leer la cuenta desde la base de datos para que un usuario
+     * desactivado o con rol modificado no conserve permisos antiguos.
+     * Se emite un token nuevo con una hora de vigencia desde este momento.
+     */
+    public LoginResponse renovarToken(String correo) {
+
+        Usuario usuario = usuarioRepository
+                .findByCorreoIgnoreCase(correo)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "La sesión no es válida."
+                ));
+
+        if (!usuario.isActivo()) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "La cuenta está desactivada."
+            );
+        }
+
+        String token = jwtService.generar(
+                usuario.getId(),
+                usuario.getCorreo(),
+                usuario.getRol().name()
+        );
+
+        return new LoginResponse(
+                usuario.getId(),
+                usuario.getNombre(),
+                usuario.getCorreo(),
+                usuario.getRol(),
+                token,
+                "Token renovado correctamente."
+        );
+    }
 }

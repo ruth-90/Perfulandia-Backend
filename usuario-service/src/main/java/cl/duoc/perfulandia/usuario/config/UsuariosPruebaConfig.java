@@ -105,6 +105,33 @@ public class UsuariosPruebaConfig {
     }
 
     @Bean
+    public CommandLineRunner crearClientesEvaluacion(
+            UsuarioRepository repository, PasswordEncoder encoder,
+            @Value("${PERFULANDIA_CLIENTE_PASSWORD:}") String password) {
+        return args -> {
+            if (password.isBlank()) return;
+            crearCliente(repository, encoder, password, "90001210-1", "Camila", "Rojas", "camila.rojas.demo@duoc.cl");
+            crearCliente(repository, encoder, password, "90001211-K", "Diego", "Soto", "diego.soto.demo@duoc.cl");
+            crearCliente(repository, encoder, password, "90001212-8", "Valentina", "Vega", "valentina.vega.demo@duoc.cl");
+        };
+    }
+
+    private void crearCliente(UsuarioRepository repository, PasswordEncoder encoder,
+            String password, String rut, String nombre, String apellidos, String correo) {
+        if (repository.findByCorreoIgnoreCase(correo).isPresent()) return;
+        Usuario cliente = new Usuario();
+        cliente.setRut(rut);
+        cliente.setNombre(nombre);
+        cliente.setApellidos(apellidos);
+        cliente.setCorreo(correo);
+        cliente.setRol(RolUsuario.CLIENTE);
+        cliente.setActivo(true);
+        cliente.setFechaRegistro(LocalDateTime.now());
+        cliente.setPasswordHash(encoder.encode(password));
+        repository.save(cliente);
+    }
+
+    @Bean
     public CommandLineRunner crearVendedorPrueba(
             UsuarioRepository repository,
             PasswordEncoder passwordEncoder,
