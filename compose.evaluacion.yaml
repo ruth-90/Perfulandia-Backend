@@ -1,0 +1,39 @@
+services:
+  api-gateway:
+    environment:
+      FRONTEND_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+  usuario-service:
+    environment:
+      PERFULANDIA_ADMIN_ENABLED: "true"
+      PERFULANDIA_ADMIN_PASSWORD: AdminDemo26
+      PERFULANDIA_VENDEDOR_PASSWORD: VentaDemo26
+      PERFULANDIA_CLIENTE_PASSWORD: ClienteDemo26
+    ports:
+      - "127.0.0.1:8082:8082"
+  producto-service:
+    environment:
+      APP_SEED_ENABLED: "true"
+    ports:
+      - "127.0.0.1:8081:8081"
+  pedido-service:
+    ports:
+      - "127.0.0.1:8083:8083"
+  contacto-service:
+    ports:
+      - "127.0.0.1:8084:8084"
+  frontend:
+    build:
+      context: ${FRONTEND_CONTEXT:-../Perfulandia-React}
+      dockerfile_inline: |
+        FROM node:24-alpine
+        WORKDIR /app
+        COPY package*.json ./
+        RUN npm ci
+        COPY index.html vite.config.js ./
+        COPY public/ ./public/
+        COPY src/ ./src/
+        ENV VITE_API_URL=http://localhost:8080/api/v1
+        RUN npm run build
+        CMD ["npm","run","preview","--","--host","0.0.0.0","--port","5173","--strictPort"]
+    ports:
+      - "127.0.0.1:5173:5173"
