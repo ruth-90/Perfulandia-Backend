@@ -1,5 +1,9 @@
 .git
 .github
+*.zip
+*.docx
+entrega/
+evaluacion/capturas/
 **/target
 **/data
 **/*.log
@@ -8,3 +12,4 @@
 **/*.jks
 **/.env
 **/.env.*
+.frontend/

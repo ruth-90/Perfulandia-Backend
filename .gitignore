@@ -36,3 +36,14 @@ Thumbs.db
 # Archivos temporales
 *.tmp
 *.bak
+
+# Documentación y paquetes de entrega (se envían por separado al docente)
+/entrega/
+*.zip
+*.docx
+*.pdf
+~$*
+/evaluacion/capturas/
+
+# Frontend descargado por evaluar.ps1
+/.frontend/
