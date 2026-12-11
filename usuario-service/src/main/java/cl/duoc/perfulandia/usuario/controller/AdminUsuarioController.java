@@ -46,7 +46,7 @@ public class AdminUsuarioController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UsuarioResponse crear(@Valid @RequestBody RegistroUsuarioRequest request) {
-        return service.registrarUsuario(request);
+        return service.crearClienteDesdeAdministracion(request);
     }
 
     @PutMapping("/{id}")

@@ -57,6 +57,17 @@ public class UsuarioService {
         return convertirAResponse(repository.save(usuario));
     }
 
+    // =========================================
+    // CREAR CLIENTE DESDE EL MANTENEDOR (ADMINISTRADOR)
+    // Aplica además la regla de dominios del formulario del panel.
+    // =========================================
+
+    @Transactional
+    public UsuarioResponse crearClienteDesdeAdministracion(RegistroUsuarioRequest request) {
+        validarDominioAdministrativo(request.correo());
+        return registrarUsuario(request);
+    }
+
     @Transactional(readOnly = true)
     public List<UsuarioResponse> listarUsuarios() {
         return repository.findAll().stream().map(this::convertirAResponse).toList();
@@ -70,8 +81,25 @@ public class UsuarioService {
     @Transactional
     public UsuarioResponse actualizarCliente(Long id, RegistroUsuarioRequest request) {
         Usuario usuario = obtenerCliente(id);
+        validarDominioAdministrativo(request.correo());
         aplicarDatos(usuario, request);
         return convertirAResponse(usuario);
+    }
+
+    // =========================================
+    // DOMINIOS PERMITIDOS EN EL MANTENEDOR DE USUARIOS
+    // Misma regla que el formulario del panel de administración (React).
+    // =========================================
+
+    private static final List<String> DOMINIOS_ADMINISTRACION =
+            List.of("@duoc.cl", "@profesor.duoc.cl", "@gmail.com");
+
+    private void validarDominioAdministrativo(String correo) {
+        String limpio = correo == null ? "" : correo.trim().toLowerCase(Locale.ROOT);
+        if (DOMINIOS_ADMINISTRACION.stream().noneMatch(limpio::endsWith)) {
+            throw new IllegalArgumentException(
+                    "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com.");
+        }
     }
 
     @Transactional
