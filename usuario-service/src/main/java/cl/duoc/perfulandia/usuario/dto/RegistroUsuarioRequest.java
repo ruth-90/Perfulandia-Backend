@@ -5,6 +5,7 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 // =============================================
@@ -21,15 +22,20 @@ public record RegistroUsuarioRequest(
         @Size(max = 12, message = "El RUT no puede superar los 12 caracteres.")
         String rut,
 
-        // NOMBRE COMPLETO
+        // NOMBRE (MISMO LÍMITE QUE EL FORMULARIO DE REGISTRO DEL FRONTEND)
         @NotBlank(message = "El nombre es obligatorio.")
-        @Size(max = 120, message = "El nombre no puede superar los 120 caracteres.")
+        @Size(max = 50, message = "El nombre no puede superar los 50 caracteres.")
         String nombre,
 
         // CORREO ELECTRONICO
         @NotBlank(message = "El correo es obligatorio.")
         @Email(message = "Ingresa un correo válido.")
-        @Size(max = 150, message = "El correo no puede superar los 150 caracteres.")
+        @Size(max = 100, message = "El correo no puede superar los 100 caracteres.")
+        @Pattern(
+                regexp = "^[^@\\s]+@(duoc\\.cl|profesor\\.duoc\\.cl|gmail\\.com)$",
+                flags = Pattern.Flag.CASE_INSENSITIVE,
+                message = "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com."
+        )
         String correo,
 
         // CONTRASEÑA EN TEXTO PLANO
@@ -55,7 +61,7 @@ public record RegistroUsuarioRequest(
         @Size(max = 100)
         String comuna,
 
-        @Size(max = 120)
+        @Size(max = 100, message = "Los apellidos no pueden superar los 100 caracteres.")
         String apellidos,
 
         LocalDate fechaNacimiento

@@ -1,6 +1,6 @@
 # Perfulandia Backend
 
-Backend de la tienda online **Perfulandia** (DSY1104 Desarrollo Fullstack II). Microservicios en Spring Boot con base de datos H2, API REST documentada en Swagger y autenticación con JWT y roles. El frontend en React está en un repositorio aparte: [Perfulandia-React](https://github.com/ruth-90/Perfulandia-React).
+Backend de la tienda online **Perfulandia**. Microservicios en Spring Boot con base de datos H2, API REST documentada en Swagger y autenticación con JWT y roles. El frontend en React está en un repositorio aparte: [Perfulandia-React](https://github.com/ruth-90/Perfulandia-React).
 
 ## Arquitectura
 
@@ -55,7 +55,7 @@ Tecnologías: Java 21, Spring Boot 4.1.2, Spring Cloud 2025.1.5 (Gateway y Eurek
 
 ```sh
 test -s .env.evaluacion || (umask 077 && printf 'PERFULANDIA_JWT_SECRET=%s\n' "$(openssl rand -hex 48)" > .env.evaluacion)
-REV=cd1b12b722f4042cd7887c85db93d7e907d4182c
+REV=d331a7af288e7f2d6422c55d2b3612183b02ad3e
 if test -f ../Perfulandia-React/package-lock.json; then export FRONTEND_CONTEXT=../Perfulandia-React
 else test -f .frontend/Perfulandia-React-$REV/package-lock.json || (mkdir -p .frontend && curl -fsSL https://github.com/ruth-90/Perfulandia-React/archive/$REV.zip -o .frontend/react.zip && unzip -q .frontend/react.zip -d .frontend && rm .frontend/react.zip)
   export FRONTEND_CONTEXT=.frontend/Perfulandia-React-$REV; fi
@@ -103,6 +103,7 @@ Por ejemplo, para el CRUD de productos (8081) con el token del administrador: `P
 - **Generación:** `POST /api/v1/auth/login` verifica la contraseña con BCrypt y el estado de la cuenta. Luego emite un JWT firmado con HMAC-SHA y una clave secreta de al menos 32 bytes. Incluye correo, rol e ID del usuario, y vence en 1 hora.
 - **Verificación:** cada servicio valida la firma y el vencimiento en un filtro de Spring Security (`JwtFilter`). Las sesiones HTTP son *stateless*: el servidor no guarda sesiones. Sin token o con token inválido, la respuesta es **401**; con un rol sin permiso, es **403**.
 - **Renovación:** `POST /api/v1/auth/renovar` recibe un token vigente y entrega uno nuevo con otra hora de vigencia. Antes de renovar vuelve a leer la cuenta en la base de datos, así que un usuario desactivado o con el rol cambiado no conserva sus permisos anteriores.
+- **En el frontend:** React renueva el token automáticamente 2 minutos antes de que venza si el usuario estuvo activo; si el token vence o el backend responde 401, cierra la sesión y avisa "Tu sesión expiró". Las pantallas se restringen con los mismos roles de esta tabla (el vendedor solo ve Productos y Pedidos).
 - La API nunca devuelve la contraseña ni su hash.
 
 | Recurso | Público | Cliente | Vendedor | Administrador |
@@ -125,16 +126,18 @@ Todas las rutas se consumen a través del Gateway: `http://localhost:8080/api/v1
 | --- | --- | --- |
 | Catálogo | `GET /productos`, `GET /productos/{id}` | Público |
 | Mantenedor de productos | `POST /productos`, `PUT /productos/{id}`, `DELETE /productos/{id}` | `ADMINISTRADOR`. Campos: `nombre`, `categoria`, `precio`, `stock`, `imagen`, `descripcion` |
-| Registro | `POST /usuarios/registro` | Público. `rut`, `nombre`, `correo`, `password`. Opcionales: `apellidos`, `fechaNacimiento` (AAAA-MM-DD), `telefono`, `direccion`, `region`, `comuna` |
+| Registro | `POST /usuarios/registro` | Público. `rut` (se valida el dígito verificador), `nombre` (≤ 50), `correo` (≤ 100, solo `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com`), `password` (8 a 72 caracteres). Opcionales: `apellidos` (≤ 100), `fechaNacimiento` (AAAA-MM-DD, mayor de 18), `telefono`, `direccion`, `region`, `comuna` |
 | Login | `POST /auth/login` | Público. Envía `correo` y `password`. Recibe `token`, `id`, `nombre`, `correo` y `rol` |
 | Renovar token | `POST /auth/renovar` | Token vigente. Devuelve un token nuevo |
 | Usuario actual | `GET /auth/yo` | Token vigente. Devuelve `correo` y `rol` |
-| Mantenedor de usuarios | `GET`, `POST /admin/usuarios`; `GET`, `PUT`, `DELETE /admin/usuarios/{id}` | `ADMINISTRADOR`. La edición y eliminación se aplican a clientes |
+| Mantenedor de usuarios | `GET`, `POST /admin/usuarios`; `GET`, `PUT`, `DELETE /admin/usuarios/{id}` | `ADMINISTRADOR`. Mismos campos y reglas del registro, más `rol` (`CLIENTE`, `VENDEDOR` o `ADMINISTRADOR`). Al editar, omitir `password` o `rol` conserva el valor actual. Un administrador no puede modificar ni eliminar su propia cuenta (403) |
 | Compra | `POST /pedidos` | `CLIENTE` o `ADMINISTRADOR`. Envía `items` (`productoId`, `cantidad`), `entrega` y `metodoPago` |
 | Historial | `GET /pedidos/mis-pedidos`, `GET /pedidos/{id}` | El cliente ve solo sus pedidos |
 | Listado general | `GET /pedidos` | `VENDEDOR` o `ADMINISTRADOR` |
 | Confirmar inventario | `PUT /pedidos/{id}/confirmacion` | `ADMINISTRADOR`. El pedido pasa a `CONFIRMADO` |
-| Contacto | `POST /contactos`; `GET`, `PATCH /{id}/estado`, `DELETE /contactos/{id}` | Envío público; la gestión es solo para `ADMINISTRADOR` |
+| Contacto | `POST /contactos`; `GET`, `PATCH /{id}/estado`, `DELETE /contactos/{id}` | Envío público: `nombre` (≤ 100), `comentario` (≤ 500) y `correo` opcional (≤ 100) solo de `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com`. La gestión es solo para `ADMINISTRADOR` |
+
+Las validaciones de la API son las mismas que aplican los formularios de React, así que la API rechaza exactamente lo mismo que la pantalla (respuesta 400 con el detalle del error).
 
 ### Lógica de negocio de pedidos
 

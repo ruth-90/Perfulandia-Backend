@@ -14,7 +14,7 @@ if (Test-Path -LiteralPath '../Perfulandia-React/package-lock.json') {
     $env:FRONTEND_CONTEXT = '../Perfulandia-React'
 } else {
     # Sin la carpeta hermana, descargar la revision publica de React usada en la entrega.
-    $revision = 'cd1b12b722f4042cd7887c85db93d7e907d4182c'
+    $revision = 'd331a7af288e7f2d6422c55d2b3612183b02ad3e'
     $destino = Join-Path $PSScriptRoot '.frontend'
     $carpeta = Join-Path $destino "Perfulandia-React-$revision"
     if (!(Test-Path -LiteralPath (Join-Path $carpeta 'package-lock.json'))) {

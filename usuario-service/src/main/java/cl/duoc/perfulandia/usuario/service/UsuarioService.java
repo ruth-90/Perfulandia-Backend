@@ -14,6 +14,7 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import cl.duoc.perfulandia.usuario.dto.AdminUsuarioRequest;
 import cl.duoc.perfulandia.usuario.dto.RegistroUsuarioRequest;
 import cl.duoc.perfulandia.usuario.dto.UsuarioResponse;
 import cl.duoc.perfulandia.usuario.model.Usuario;
@@ -47,14 +48,29 @@ public class UsuarioService {
     public UsuarioResponse registrarUsuario(
             RegistroUsuarioRequest request
     ) {
+        return crear(request, RolUsuario.CLIENTE);
+    }
 
+    private UsuarioResponse crear(RegistroUsuarioRequest request, RolUsuario rol) {
         if (request.password() == null || request.password().isBlank()) {
             throw new IllegalArgumentException("La contraseña es obligatoria.");
         }
         Usuario usuario = new Usuario();
         aplicarDatos(usuario, request);
+        usuario.setRol(rol);
         usuario.setFechaRegistro(LocalDateTime.now());
         return convertirAResponse(repository.save(usuario));
+    }
+
+    // =========================================
+    // MANTENEDOR DE USUARIOS (SOLO ADMINISTRADOR)
+    // Crea, edita y elimina cuentas de cualquier rol, excepto la propia.
+    // =========================================
+
+    @Transactional
+    public UsuarioResponse crearDesdeAdministracion(AdminUsuarioRequest request) {
+        validarDominio(request.correo());
+        return crear(request.datos(), request.rol() == null ? RolUsuario.CLIENTE : request.rol());
     }
 
     @Transactional(readOnly = true)
@@ -68,15 +84,35 @@ public class UsuarioService {
     }
 
     @Transactional
-    public UsuarioResponse actualizarCliente(Long id, RegistroUsuarioRequest request) {
-        Usuario usuario = obtenerCliente(id);
-        aplicarDatos(usuario, request);
+    public UsuarioResponse actualizarDesdeAdministracion(
+            Long id, AdminUsuarioRequest request, String correoAdministrador) {
+        Usuario usuario = obtenerCuentaAjena(id, correoAdministrador);
+        // Las cuentas internas conservan su correo; uno nuevo debe cumplir la regla.
+        if (!usuario.getCorreo().equalsIgnoreCase(request.correo().trim())) {
+            validarDominio(request.correo());
+        }
+        aplicarDatos(usuario, request.datos());
+        if (request.rol() != null) {
+            usuario.setRol(request.rol());
+        }
         return convertirAResponse(usuario);
     }
 
     @Transactional
-    public void eliminarCliente(Long id) {
-        repository.delete(obtenerCliente(id));
+    public void eliminarDesdeAdministracion(Long id, String correoAdministrador) {
+        repository.delete(obtenerCuentaAjena(id, correoAdministrador));
+    }
+
+    // DOMINIOS PERMITIDOS: misma regla que los formularios de React.
+    private static final List<String> DOMINIOS_PERMITIDOS =
+            List.of("@duoc.cl", "@profesor.duoc.cl", "@gmail.com");
+
+    private void validarDominio(String correo) {
+        String limpio = correo.trim().toLowerCase(Locale.ROOT);
+        if (DOMINIOS_PERMITIDOS.stream().noneMatch(limpio::endsWith)) {
+            throw new IllegalArgumentException(
+                    "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com.");
+        }
     }
 
     private Usuario obtenerUsuario(Long id) {
@@ -84,11 +120,13 @@ public class UsuarioService {
                 new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado."));
     }
 
-    private Usuario obtenerCliente(Long id) {
+    // Un administrador no puede editar ni eliminar su propia cuenta desde el
+    // mantenedor: asi el sistema siempre conserva al menos un administrador.
+    private Usuario obtenerCuentaAjena(Long id, String correoAdministrador) {
         Usuario usuario = obtenerUsuario(id);
-        if (usuario.getRol() != RolUsuario.CLIENTE) {
+        if (usuario.getCorreo().equalsIgnoreCase(correoAdministrador)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN,
-                    "El mantenedor permite modificar cuentas de clientes.");
+                    "No puedes modificar tu propia cuenta desde el mantenedor.");
         }
         return usuario;
     }
@@ -168,7 +206,7 @@ public class UsuarioService {
     private boolean validarRut(String rut) {
 
         if (rut == null ||
-                !rut.matches("^[0-9]{1,8}-[0-9K]$")) {
+                !rut.matches("^[0-9]{6,8}-[0-9K]$")) {
             return false;
         }
 
