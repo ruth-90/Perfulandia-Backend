@@ -55,7 +55,7 @@ Tecnologías: Java 21, Spring Boot 4.1.2, Spring Cloud 2025.1.5 (Gateway y Eurek
 
 ```sh
 test -s .env.evaluacion || (umask 077 && printf 'PERFULANDIA_JWT_SECRET=%s\n' "$(openssl rand -hex 48)" > .env.evaluacion)
-REV=cd1b12b722f4042cd7887c85db93d7e907d4182c
+REV=d331a7af288e7f2d6422c55d2b3612183b02ad3e
 if test -f ../Perfulandia-React/package-lock.json; then export FRONTEND_CONTEXT=../Perfulandia-React
 else test -f .frontend/Perfulandia-React-$REV/package-lock.json || (mkdir -p .frontend && curl -fsSL https://github.com/ruth-90/Perfulandia-React/archive/$REV.zip -o .frontend/react.zip && unzip -q .frontend/react.zip -d .frontend && rm .frontend/react.zip)
   export FRONTEND_CONTEXT=.frontend/Perfulandia-React-$REV; fi
