@@ -5,6 +5,7 @@ import java.time.LocalDate;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 // =============================================
@@ -29,7 +30,12 @@ public record RegistroUsuarioRequest(
         // CORREO ELECTRONICO
         @NotBlank(message = "El correo es obligatorio.")
         @Email(message = "Ingresa un correo válido.")
-        @Size(max = 150, message = "El correo no puede superar los 150 caracteres.")
+        @Size(max = 100, message = "El correo no puede superar los 100 caracteres.")
+        @Pattern(
+                regexp = "^[^@\\s]+@(duoc\\.cl|profesor\\.duoc\\.cl|gmail\\.com)$",
+                flags = Pattern.Flag.CASE_INSENSITIVE,
+                message = "Solo se permiten correos @duoc.cl, @profesor.duoc.cl o @gmail.com."
+        )
         String correo,
 
         // CONTRASEÑA EN TEXTO PLANO

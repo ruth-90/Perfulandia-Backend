@@ -2,7 +2,7 @@ package cl.duoc.perfulandia.usuario.controller;
 
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 
-import cl.duoc.perfulandia.usuario.dto.RegistroUsuarioRequest;
+import cl.duoc.perfulandia.usuario.dto.AdminUsuarioRequest;
 import cl.duoc.perfulandia.usuario.dto.UsuarioResponse;
 import cl.duoc.perfulandia.usuario.service.UsuarioService;
 import cl.duoc.perfulandia.usuario.service.UsuarioService.UsuarioDuplicadoException;
@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,19 +46,20 @@ public class AdminUsuarioController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public UsuarioResponse crear(@Valid @RequestBody RegistroUsuarioRequest request) {
-        return service.crearClienteDesdeAdministracion(request);
+    public UsuarioResponse crear(@Valid @RequestBody AdminUsuarioRequest request) {
+        return service.crearDesdeAdministracion(request);
     }
 
     @PutMapping("/{id}")
-    public UsuarioResponse actualizar(@PathVariable Long id, @Valid @RequestBody RegistroUsuarioRequest request) {
-        return service.actualizarCliente(id, request);
+    public UsuarioResponse actualizar(@PathVariable Long id, @Valid @RequestBody AdminUsuarioRequest request,
+            Authentication sesion) {
+        return service.actualizarDesdeAdministracion(id, request, sesion.getName());
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void eliminar(@PathVariable Long id) {
-        service.eliminarCliente(id);
+    public void eliminar(@PathVariable Long id, Authentication sesion) {
+        service.eliminarDesdeAdministracion(id, sesion.getName());
     }
 
     @ExceptionHandler(UsuarioDuplicadoException.class)
