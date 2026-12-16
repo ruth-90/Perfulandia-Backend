@@ -1,6 +1,6 @@
 # Perfulandia Backend
 
-Backend de la tienda online **Perfulandia** (DSY1104 Desarrollo Fullstack II). Microservicios en Spring Boot con base de datos H2, API REST documentada en Swagger y autenticación con JWT y roles. El frontend en React está en un repositorio aparte: [Perfulandia-React](https://github.com/ruth-90/Perfulandia-React).
+Backend de la tienda online **Perfulandia**. Microservicios en Spring Boot con base de datos H2, API REST documentada en Swagger y autenticación con JWT y roles. El frontend en React está en un repositorio aparte: [Perfulandia-React](https://github.com/ruth-90/Perfulandia-React).
 
 ## Arquitectura
 
