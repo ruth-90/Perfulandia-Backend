@@ -103,7 +103,7 @@ Por ejemplo, para el CRUD de productos (8081) con el token del administrador: `P
 - **Generación:** `POST /api/v1/auth/login` verifica la contraseña con BCrypt y el estado de la cuenta. Luego emite un JWT firmado con HMAC-SHA y una clave secreta de al menos 32 bytes. Incluye correo, rol e ID del usuario, y vence en 1 hora.
 - **Verificación:** cada servicio valida la firma y el vencimiento en un filtro de Spring Security (`JwtFilter`). Las sesiones HTTP son *stateless*: el servidor no guarda sesiones. Sin token o con token inválido, la respuesta es **401**; con un rol sin permiso, es **403**.
 - **Renovación:** `POST /api/v1/auth/renovar` recibe un token vigente y entrega uno nuevo con otra hora de vigencia. Antes de renovar vuelve a leer la cuenta en la base de datos, así que un usuario desactivado o con el rol cambiado no conserva sus permisos anteriores.
-- **En el frontend:** React renueva el token automáticamente 2 minutos antes de que venza si el usuario estuvo activo; si el token vence o el backend responde 401, cierra la sesión y avisa "Tu sesión expiró". Las pantallas se restringen con los mismos roles de esta tabla (el vendedor no ve el carrito ni puede comprar).
+- **En el frontend:** React renueva el token automáticamente 2 minutos antes de que venza si el usuario estuvo activo; si el token vence o el backend responde 401, cierra la sesión y avisa "Tu sesión expiró". Las pantallas se restringen con los mismos roles de esta tabla (el vendedor solo ve Productos y Pedidos).
 - La API nunca devuelve la contraseña ni su hash.
 
 | Recurso | Público | Cliente | Vendedor | Administrador |
@@ -126,11 +126,11 @@ Todas las rutas se consumen a través del Gateway: `http://localhost:8080/api/v1
 | --- | --- | --- |
 | Catálogo | `GET /productos`, `GET /productos/{id}` | Público |
 | Mantenedor de productos | `POST /productos`, `PUT /productos/{id}`, `DELETE /productos/{id}` | `ADMINISTRADOR`. Campos: `nombre`, `categoria`, `precio`, `stock`, `imagen`, `descripcion` |
-| Registro | `POST /usuarios/registro` | Público. `rut` (se valida el dígito verificador), `nombre` (≤ 50), `correo` (≤ 150), `password` (8 a 72 caracteres). Opcionales: `apellidos` (≤ 100), `fechaNacimiento` (AAAA-MM-DD, mayor de 18), `telefono`, `direccion`, `region`, `comuna` |
+| Registro | `POST /usuarios/registro` | Público. `rut` (se valida el dígito verificador), `nombre` (≤ 50), `correo` (≤ 100, solo `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com`), `password` (8 a 72 caracteres). Opcionales: `apellidos` (≤ 100), `fechaNacimiento` (AAAA-MM-DD, mayor de 18), `telefono`, `direccion`, `region`, `comuna` |
 | Login | `POST /auth/login` | Público. Envía `correo` y `password`. Recibe `token`, `id`, `nombre`, `correo` y `rol` |
 | Renovar token | `POST /auth/renovar` | Token vigente. Devuelve un token nuevo |
 | Usuario actual | `GET /auth/yo` | Token vigente. Devuelve `correo` y `rol` |
-| Mantenedor de usuarios | `GET`, `POST /admin/usuarios`; `GET`, `PUT`, `DELETE /admin/usuarios/{id}` | `ADMINISTRADOR`. Crea, edita y elimina cuentas de cliente (las demás responden 403). Mismas reglas del registro y correo solo `@duoc.cl`, `@profesor.duoc.cl` o `@gmail.com`. Al editar, omitir `password` conserva la actual |
+| Mantenedor de usuarios | `GET`, `POST /admin/usuarios`; `GET`, `PUT`, `DELETE /admin/usuarios/{id}` | `ADMINISTRADOR`. Mismos campos y reglas del registro, más `rol` (`CLIENTE`, `VENDEDOR` o `ADMINISTRADOR`). Al editar, omitir `password` o `rol` conserva el valor actual. Un administrador no puede modificar ni eliminar su propia cuenta (403) |
 | Compra | `POST /pedidos` | `CLIENTE` o `ADMINISTRADOR`. Envía `items` (`productoId`, `cantidad`), `entrega` y `metodoPago` |
 | Historial | `GET /pedidos/mis-pedidos`, `GET /pedidos/{id}` | El cliente ve solo sus pedidos |
 | Listado general | `GET /pedidos` | `VENDEDOR` o `ADMINISTRADOR` |
